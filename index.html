@@ -53,17 +53,28 @@ li b{white-space:nowrap}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .tools input{width:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}@media (max-width:760px){.two{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.sum{grid-template-columns:1fr 1fr}.sum .main{grid-column:1/-1}}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.swb{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
+.swb i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.12);display:block}
+.swb[aria-pressed="true"]{outline:2px solid var(--mute)}
+.thg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+input[type=color]{padding:2px;height:38px;min-width:60px}
+#band{width:100%}
+body.hasbg header{background:var(--card);padding:10px 14px;border-radius:16px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
+<div id="band"></div>
 <main>
 <header>
   <h1>Sổ chi tiêu</h1>
   <div class="tools">
     <input type="month" id="month" aria-label="Chọn tháng">
     <button class="ghost" id="export">Xuất CSV</button>
+    <button class="ghost" id="thBtn">🎨 Giao diện</button>
   </div>
 </header>
+<div class="card" id="thCard" style="display:none;margin-bottom:12px"></div>
 
 <section class="sum" aria-live="polite">
   <div class="card main"><div class="k">Số dư tháng này</div><div class="v" id="bal">0 ₫</div></div>
@@ -434,6 +445,85 @@ function drawDaily(){
   var dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),cur=m===td.slice(0,7),days=cur?dim-(+td.slice(8,10))+1:dim,left=lim-exp;
   el.innerHTML=left<=0?'<div class="out" style="margin-top:10px">Đã hết hạn mức tháng này.</div>':'<div style="margin-top:10px">Còn <b>'+days+' ngày</b> · nên chi tối đa <b>'+vnd(left/days)+'/ngày</b>'+(cur?'<br><span style="color:var(--mute)">Hôm nay đã chi '+vnd(tx)+'</span>':'')+'</div>';
 }
+var TKEY="sochitieu_theme",IKEY="sochitieu_bgimg";
+var PALS=[["def","Mặc định"],
+["peach","Cam đào","#fff4ee","#ffffff","#4d3126","#8c6b5a","#f5dccd","#2f7d63","#bd5069","#f7b89a","#5a2a14"],
+["butter","Vàng bơ","#fffaeb","#ffffff","#4d4226","#8a7d56","#f0e6c0","#2f7d63","#bd5069","#f7dc8a","#4d3d0e"],
+["mint","Bạc hà","#f0f8f4","#ffffff","#2f4a40","#6b857a","#d6eadf","#2f7d63","#bd5069","#a8dcc6","#23473a"],
+["sky","Xanh trời","#f0f6fc","#ffffff","#28405a","#6a8099","#d6e3f1","#2f7d63","#bd5069","#a9cdf0","#1d3b5c"],
+["lav","Lavender","#f6f3fb","#ffffff","#3f3556","#7d7396","#e3dcf1","#2f7d63","#bd5069","#cdbdf0","#3a2d5c"],
+["dark","Tối","#231c22","#2e252d","#f3e8ee","#b9a6b1","#43373f","#8fd6b8","#f2a0b0","#e9b0c7","#2b1c25"]];
+var BANDS={none:["Không",""],pink:["Hồng đào","linear-gradient(90deg,#f9c5d8,#fbd9c4)"],mint:["Bạc hà – xanh trời","linear-gradient(90deg,#bfe8d6,#c8e3f5)"],lav:["Lavender – hồng","linear-gradient(90deg,#d9cdf5,#f5cde4)"],sunset:["Hoàng hôn","linear-gradient(90deg,#fbd5a5,#f7b4c6,#cbb8f0)"],rainbow:["Cầu vồng pastel","linear-gradient(90deg,#f9c5d8,#fbe0b5,#d4f0c4,#bfe3f5,#d9cdf5)"],custom:["Tự chọn 2 màu",""]};
+var SIZES={thin:["Mỏng"],mid:["Vừa"],thick:["Dày"]};
+var BGS={none:["Không",""],mist:["Mây pastel","radial-gradient(circle at 15% 10%,#fbd5e4 0,transparent 40%),radial-gradient(circle at 85% 20%,#cfe6f7 0,transparent 40%),radial-gradient(circle at 50% 95%,#e3d9f7 0,transparent 45%)","auto"],dots:["Chấm bi","radial-gradient(rgba(150,100,130,.2) 1.5px,transparent 1.5px)","18px 18px"],stripes:["Sọc chéo","repeating-linear-gradient(45deg,rgba(150,100,130,.08) 0 10px,transparent 10px 20px)","auto"],grid:["Caro","linear-gradient(rgba(150,100,130,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(150,100,130,.12) 1px,transparent 1px)","24px 24px"],img:["Ảnh của bạn",""]};
+function defT(){return{pal:"def",acc:"",band:"none",bsz:"mid",b1:"#f9c5d8",b2:"#c8e3f5",bg:"none"}}
+var T=defT();
+function lum(h){var n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255}
+function saveTheme(){try{localStorage.setItem(TKEY,JSON.stringify(T))}catch(e){}}
+function loadTheme(){try{var r=localStorage.getItem(TKEY);if(r)T=Object.assign(defT(),JSON.parse(r))}catch(e){}applyTheme()}
+function applyTheme(){
+  var r=document.documentElement.style,ks=["bg","card","ink","mute","line","in","out","acc","accink"];
+  ks.forEach(function(k){r.removeProperty("--"+k)});
+  var p=PALS.filter(function(x){return x[0]===T.pal})[0];
+  if(p&&p.length>2)ks.forEach(function(k,i){r.setProperty("--"+k,p[i+2])});
+  if(T.acc){r.setProperty("--acc",T.acc);r.setProperty("--accink",lum(T.acc)>.55?"#2b1c25":"#ffffff")}
+  var bd=$("band");
+  bd.style.height=T.band==="none"?"0":({thin:"10px",mid:"48px",thick:"110px"})[T.bsz]||"48px";
+  bd.style.background=T.band==="custom"?"linear-gradient(90deg,"+T.b1+","+T.b2+")":(BANDS[T.band]||["",""])[1];
+  var b=document.body.style,img=null,pre=BGS[T.bg];
+  if(T.bg==="img"){try{img=localStorage.getItem(IKEY)}catch(e){}}
+  b.backgroundRepeat="repeat";b.backgroundAttachment="fixed";b.backgroundPosition="center";
+  if(img){b.backgroundImage='url("'+img+'")';b.backgroundSize="cover";b.backgroundRepeat="no-repeat"}
+  else if(pre&&pre[1]){b.backgroundImage=pre[1];b.backgroundSize=pre[2]}
+  else b.backgroundImage="none";
+  document.body.classList.toggle("hasbg",!!(img||(pre&&pre[1])));
+}
+function opts(o,cur){return Object.keys(o).map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+o[k][0]+'</option>'}).join("")}
+function renderTheme(){
+  $("thCard").innerHTML='<h2>Giao diện</h2><div style="color:var(--mute);font-size:13px;margin-bottom:6px">Bảng màu</div><div class="sw">'+
+    PALS.map(function(p){return '<button type="button" class="swb" data-pal="'+p[0]+'" aria-pressed="'+(T.pal===p[0])+'"><i style="background:'+(p[2]||"#fbf4f6")+'"></i><i style="background:'+(p[9]||"#f4b3c9")+'"></i>'+p[1]+'</button>'}).join("")+'</div><div class="thg">'+
+    '<label>Màu nhấn riêng<span class="row"><input type="color" id="thAcc" value="'+(T.acc||"#f4b3c9")+'"><button type="button" class="ghost" id="thAccX">Bỏ</button></span></label>'+
+    '<label>Dải màu trên cùng<select id="thBand">'+opts(BANDS,T.band)+'</select></label>'+
+    '<label>Độ dày dải màu<select id="thSize">'+opts(SIZES,T.bsz)+'</select></label>'+
+    (T.band==="custom"?'<label>Màu 1 và màu 2<span class="row"><input type="color" id="thB1" value="'+T.b1+'"><input type="color" id="thB2" value="'+T.b2+'"></span></label>':'')+
+    '<label>Hình nền<select id="thBg">'+opts(BGS,T.bg)+'</select></label>'+
+    '<label>Ảnh nền từ máy<input type="file" id="thImg" accept="image/*"></label></div>'+
+    '<div class="row" style="margin-top:12px"><button type="button" class="ghost" id="thReset">Đặt lại giao diện mặc định</button></div>';
+}
+function loadImg(f){
+  if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){var im=new Image();im.onload=function(){
+    var k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    try{localStorage.setItem(IKEY,c.toDataURL("image/jpeg",0.72));T.bg="img";saveTheme();applyTheme();renderTheme()}
+    catch(e){setSync("Ảnh quá lớn để lưu, hãy chọn ảnh nhỏ hơn.")}
+  };im.src=r.result};
+  r.readAsDataURL(f);
+}
+$("thBtn").onclick=function(){var c=$("thCard"),on=c.style.display==="none";c.style.display=on?"block":"none";if(on)renderTheme()};
+$("thCard").onclick=function(e){
+  var t=e.target.closest?e.target.closest("button"):null;
+  if(!t)return;
+  if(t.getAttribute("data-pal")){T.pal=t.getAttribute("data-pal");T.acc=""}
+  else if(t.id==="thAccX")T.acc="";
+  else if(t.id==="thReset"){T=defT();try{localStorage.removeItem(IKEY)}catch(x){}}
+  else return;
+  saveTheme();applyTheme();renderTheme();
+};
+$("thCard").oninput=function(e){
+  var id=e.target.id;
+  if(id==="thAcc")T.acc=e.target.value;else if(id==="thB1")T.b1=e.target.value;else if(id==="thB2")T.b2=e.target.value;else return;
+  saveTheme();applyTheme();
+};
+$("thCard").onchange=function(e){
+  var id=e.target.id,v=e.target.value;
+  if(id==="thBand")T.band=v;else if(id==="thSize")T.bsz=v;else if(id==="thBg")T.bg=v;
+  else if(id==="thImg"){loadImg(e.target.files[0]);e.target.value="";return}
+  else return;
+  saveTheme();applyTheme();renderTheme();
+};
 var cardInfo={};
 function cyc(c){return S.cyc[c]||(/tech/i.test(c)?20:25)}
 function cIdx(ds,D){var y=+ds.slice(0,4),m=+ds.slice(5,7),d=+ds.slice(8,10);return d<=D?y*12+m-1:y*12+m}
@@ -637,7 +727,7 @@ $("list").onclick=function(e){var ed=e.target.getAttribute&&e.target.getAttribut
   if(String(editId)===id)cancelEdit();S.tx=S.tx.filter(function(t){return String(t.id)!==id});
   save();render();
 };
-fillCats();render();setSync("Dữ liệu được lưu ngay trong trình duyệt này. Hãy bấm “Sao lưu ra file” thường xuyên, và dùng “Khôi phục từ file” để chuyển sang thiết bị khác.");
+loadTheme();fillCats();render();setSync("Dữ liệu được lưu ngay trong trình duyệt này. Hãy bấm “Sao lưu ra file” thường xuyên, và dùng “Khôi phục từ file” để chuyển sang thiết bị khác.");
 })();
 </script>
 </body>
